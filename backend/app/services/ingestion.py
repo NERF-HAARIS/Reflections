@@ -33,7 +33,7 @@ _NAMED_DATE_RE = re.compile(
     re.IGNORECASE,
 )
 _SLASH_DATE_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2,4})")
-_SECTION_SPLIT_RE = re.compile(r"\n(?=#{1,3}\s)|(?:\n\s*\n)")
+_SECTION_SPLIT_RE = re.compile(r"\n(?=#{1,3}\s|\d{4}-\d{2}-\d{2}\b)|(?:\n\s*\n)")
 _MARKER_START_RE = re.compile(
     r"^(?:#{1,3}\s|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2})",
     re.IGNORECASE,

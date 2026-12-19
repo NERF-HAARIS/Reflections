@@ -92,10 +92,11 @@ export default function LedgerPage() {
   };
 
   const uploadMutation = useMutation({
-    mutationFn: async (files: FileList | File[]) => {
+    mutationFn: async (files: File[]) => {
       if (!wsId) throw new Error("No active workspace selected.");
+      if (files.length === 0) throw new Error("No files selected.");
       const formData = new FormData();
-      Array.from(files).forEach((file) => formData.append("files", file));
+      files.forEach((file) => formData.append("files", file));
       formData.append("is_private", String(uploadPrivate));
       return apiFetch<SourceItem[]>(`/api/v1/workspaces/${wsId}/sources/upload`, {
         method: "POST",
@@ -206,7 +207,8 @@ export default function LedgerPage() {
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      uploadMutation.mutate(e.dataTransfer.files);
+      const droppedFiles = Array.from(e.dataTransfer.files);
+      uploadMutation.mutate(droppedFiles);
     }
   };
 
@@ -428,8 +430,9 @@ export default function LedgerPage() {
                 className="hidden"
                 onChange={(e) => {
                   if (e.target.files && e.target.files.length > 0) {
-                    uploadMutation.mutate(e.target.files);
+                    const selectedFiles = Array.from(e.target.files);
                     e.target.value = "";
+                    uploadMutation.mutate(selectedFiles);
                   }
                 }}
               />
