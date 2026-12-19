@@ -101,3 +101,23 @@ npm run dev
 ```
 
 Open `http://localhost:3000` and click **Open Demo Workspace →** to explore both **Personal 2026** and **Engineering Team 2026**, or visit `http://localhost:3000/s/personal-2026-demo` for the public vellum monograph.
+
+---
+
+## 7. Automated Testing & CI
+
+- **Backend (`backend/tests/`):** Covers in-memory `.ics`/`.csv`/`.md`/`.txt`/`.docx` ingestion (`test_ingestion.py`), 2-Layer Privacy Firewall & Voice Constitution (`test_privacy_and_voice.py`), JWT/bcrypt, production secret validation, rate limiter, DB SSL normalization, and finding verification (`test_reckoning_and_security.py`), plus FastAPI `AsyncClient` BOLA/401/400/public-story route tests (`test_api_routes.py`).
+  ```bash
+  cd backend
+  pip install -r requirements-dev.txt
+  pytest -v
+  ```
+- **Frontend (`frontend/src/__tests__/`):** Vitest + React Testing Library covering JWT auth header/error handling (`api.test.ts`) and accessible landing page tab interactions (`landing.test.tsx`).
+  ```bash
+  cd frontend
+  npm test
+  npx tsc --noEmit
+  npm run build
+  ```
+- **CI Pipeline:** `.github/workflows/ci.yml` runs both `pytest -v` and `npm test && npx tsc --noEmit && npm run build` on every push/PR to `main`.
+

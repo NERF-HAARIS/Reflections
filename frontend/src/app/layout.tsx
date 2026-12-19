@@ -37,6 +37,12 @@ export default function RootLayout({
       className={`${lora.variable} ${inter.variable} ${geistMono.variable}`}
     >
       <body className="min-h-screen bg-ink text-paper antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-seal focus:text-[#fffaf0] focus:px-4 focus:py-2 focus:app-kicker"
+        >
+          Skip to main content
+        </a>
         <Providers>{children}</Providers>
       </body>
     </html>

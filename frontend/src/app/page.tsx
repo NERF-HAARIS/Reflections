@@ -124,7 +124,7 @@ export default function LandingPage() {
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-8 text-xs text-muted">
+          <nav aria-label="Landing page sections" className="hidden md:flex items-center gap-8 text-xs text-muted">
             <a href="#method" className="hover:text-paper transition-colors">
               Method
             </a>
@@ -161,7 +161,7 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* Band 1: Single-viewport Hero */}
         <section className="min-h-[calc(100vh-72px)] flex items-center border-b border-line">
           <div className="w-full max-w-[1440px] mx-auto px-6 md:px-12 lg:px-20 py-12 lg:py-16">
@@ -254,7 +254,7 @@ export default function LandingPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 border-b border-line">
+                  <div role="tablist" aria-label="Workspace preview stages" className="grid grid-cols-3 border-b border-line">
                     {(
                       [
                         { key: "ledger", label: "01 My Files" },
@@ -267,6 +267,8 @@ export default function LandingPage() {
                         <button
                           key={tab.key}
                           type="button"
+                          role="tab"
+                          aria-selected={isActive}
                           onClick={() => setActiveTab(tab.key)}
                           className={`py-3 px-3 app-kicker text-center transition-colors border-r last:border-r-0 border-line cursor-pointer ${
                             isActive

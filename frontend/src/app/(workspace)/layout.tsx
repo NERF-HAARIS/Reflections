@@ -63,7 +63,7 @@ export default function WorkspaceLayout({
               <span className="font-serif text-base text-paper">Reflections</span>
             </Link>
 
-            <nav className="flex items-center gap-1 sm:gap-2">
+            <nav aria-label="Primary workspace navigation" className="flex items-center gap-1 sm:gap-2">
               {NAV_ITEMS.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 return (
@@ -116,7 +116,7 @@ export default function WorkspaceLayout({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-6 md:px-12 py-10">
+      <main id="main-content" className="flex-1 w-full max-w-[1440px] mx-auto px-6 md:px-12 py-10">
         {children}
       </main>
     </div>

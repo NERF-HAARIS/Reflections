@@ -278,7 +278,7 @@ export default function LedgerPage() {
 
       {/* Feedback status line */}
       {statusNote && (
-        <div className="border-l-2 border-success bg-ink-raised px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-paper">
+        <div role="status" aria-live="polite" className="border-l-2 border-success bg-ink-raised px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-paper">
           <Check className="w-4 h-4 text-success shrink-0" />
           <span>{statusNote}</span>
         </div>
@@ -516,6 +516,7 @@ export default function LedgerPage() {
               </div>
 
               <textarea
+                aria-label="Journal or project note content"
                 required
                 rows={4}
                 value={noteContent}
@@ -640,6 +641,7 @@ export default function LedgerPage() {
 
             <form onSubmit={handleAddTerm} className="flex gap-2">
               <input
+                aria-label="Word or name to hide from shared stories"
                 type="text"
                 value={newTerm}
                 onChange={(e) => setNewTerm(e.target.value)}

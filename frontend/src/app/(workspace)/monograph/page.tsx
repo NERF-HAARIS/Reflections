@@ -216,7 +216,7 @@ export default function MonographPage() {
       </div>
 
       {statusNote && (
-        <div className="no-print border-l-2 border-success bg-ink-raised px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-paper">
+        <div role="status" aria-live="polite" className="no-print border-l-2 border-success bg-ink-raised px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-paper">
           <Check className="w-4 h-4 text-success shrink-0" />
           <span>{statusNote}</span>
         </div>
@@ -228,9 +228,11 @@ export default function MonographPage() {
       )}
 
       {/* Two clean tabs */}
-      <div className="no-print flex border-b border-line">
+      <div role="tablist" aria-label="Plan and Shareable Story sections" className="no-print flex border-b border-line">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "plan"}
           onClick={() => setActiveTab("plan")}
           className={`px-6 py-3 app-kicker border-b-2 cursor-pointer transition-colors ${
             activeTab === "plan"
@@ -242,6 +244,8 @@ export default function MonographPage() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "monograph"}
           onClick={() => setActiveTab("monograph")}
           className={`px-6 py-3 app-kicker border-b-2 cursor-pointer transition-colors ${
             activeTab === "monograph"
@@ -394,6 +398,7 @@ export default function MonographPage() {
                 <button
                   key={aud}
                   type="button"
+                  aria-pressed={audience === aud}
                   onClick={() => setAudience(aud)}
                   className={`px-3 py-1.5 app-kicker border cursor-pointer ${
                     audience === aud

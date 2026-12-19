@@ -280,7 +280,7 @@ export default function ReckoningPage() {
       </div>
 
       {statusNote && (
-        <div className="border-l-2 border-success bg-ink-raised px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-paper">
+        <div role="status" aria-live="polite" className="border-l-2 border-success bg-ink-raised px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-paper">
           <Check className="w-4 h-4 text-success shrink-0" />
           <span>{statusNote}</span>
         </div>
@@ -301,7 +301,7 @@ export default function ReckoningPage() {
                 KEY INSIGHTS ({filteredFindings.length})
               </span>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div role="tablist" aria-label="Filter insights by category" className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
                     { key: "ALL", label: "ALL" },
@@ -313,6 +313,8 @@ export default function ReckoningPage() {
                   <button
                     key={tab.key}
                     type="button"
+                    role="tab"
+                    aria-selected={filterKind === tab.key}
                     onClick={() => setFilterKind(tab.key)}
                     className={`px-2.5 py-1.5 app-kicker border cursor-pointer transition-colors ${
                       filterKind === tab.key
@@ -509,6 +511,7 @@ export default function ReckoningPage() {
                                   YOUR SIDE OF THE STORY
                                 </span>
                                 <textarea
+                                  aria-label={`Push back on insight ${finding.title}`}
                                   rows={4}
                                   value={challengeInputs[finding.id] ?? ""}
                                   onChange={(e) =>
@@ -572,6 +575,7 @@ export default function ReckoningPage() {
             <form onSubmit={handleAskSubmit} className="space-y-3">
               <div className="flex flex-col sm:flex-row gap-3">
                 <input
+                  aria-label="Ask a question about your year"
                   type="text"
                   value={questionInput}
                   onChange={(e) => setQuestionInput(e.target.value)}
