@@ -1,0 +1,759 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, Lock, LockOpen, MessageSquare, Sparkles } from "lucide-react";
+import { apiFetch, ApiError } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
+
+interface WorkspaceItem {
+  id: string;
+  title: string;
+  mode: string;
+  year: number;
+  status: string;
+}
+
+interface RevisionItem {
+  id: string;
+  version: number;
+  user_challenge: string;
+  assistant_response: string;
+  previous_thesis: string;
+  new_thesis: string;
+  outcome: "REVISED" | "HELD_GROUND" | "DISMISSED";
+  created_at: string;
+}
+
+interface FindingItem {
+  id: string;
+  kind: "PATTERN" | "TURNING_POINT" | "BLIND_SPOT";
+  title: string;
+  thesis: string;
+  evidence_strength: "STRONG" | "MODERATE" | "THIN";
+  epistemic_caveat: string;
+  cited_atom_ids: string[];
+  status: "PROPOSED" | "ACCEPTED" | "CHALLENGED" | "REVISED" | "DISMISSED";
+  version: number;
+  contains_private_evidence: boolean;
+  revisions: RevisionItem[];
+}
+
+interface QAMessageItem {
+  id: string;
+  role: "USER" | "ASSISTANT";
+  content: string;
+  citations: string[];
+  evidence_strength: string | null;
+  epistemic_caveat: string | null;
+  created_at: string;
+}
+
+interface EvidenceDetail {
+  id: string;
+  ref_code: string;
+  source_id: string;
+  source_filename: string;
+  source_type: string;
+  modality: string;
+  occurred_at: string | null;
+  month_key: string;
+  content: string;
+  numeric_value: number | null;
+  category: string | null;
+  is_private: boolean;
+}
+
+type FilterKind = "ALL" | "PATTERN" | "TURNING_POINT" | "BLIND_SPOT";
+
+const EXAMPLE_QUESTIONS = [
+  "Which months drained me most, and why?",
+  "Where did my calendar contradict my stated goals?",
+  "What happened in months with thin or missing records?",
+];
+
+export default function ReckoningPage() {
+  const queryClient = useQueryClient();
+  const { token, activeWorkspaceId } = useAuthStore();
+
+  const [filterKind, setFilterKind] = useState<FilterKind>("ALL");
+  const [openChallengeId, setOpenChallengeId] = useState<string | null>(null);
+  const [challengeInputs, setChallengeInputs] = useState<Record<string, string>>({});
+  const [selectedRefCode, setSelectedRefCode] = useState<string | null>(null);
+  const [questionInput, setQuestionInput] = useState("");
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [errorNote, setErrorNote] = useState<string | null>(null);
+
+  const { data: workspaces } = useQuery<WorkspaceItem[]>({
+    queryKey: ["workspaces"],
+    queryFn: () => apiFetch<WorkspaceItem[]>("/api/v1/workspaces"),
+    enabled: Boolean(token),
+  });
+
+  const activeWorkspace = useMemo(
+    () => workspaces?.find((w) => w.id === activeWorkspaceId) ?? workspaces?.[0] ?? null,
+    [workspaces, activeWorkspaceId]
+  );
+
+  const wsId = activeWorkspace?.id ?? activeWorkspaceId;
+
+  const { data: findings = [], isLoading: findingsLoading } = useQuery<FindingItem[]>({
+    queryKey: ["findings", wsId],
+    queryFn: () => apiFetch<FindingItem[]>(`/api/v1/workspaces/${wsId}/findings`),
+    enabled: Boolean(token && wsId),
+  });
+
+  const { data: qaMessages = [], isLoading: qaLoading } = useQuery<QAMessageItem[]>({
+    queryKey: ["qa", wsId],
+    queryFn: () => apiFetch<QAMessageItem[]>(`/api/v1/workspaces/${wsId}/qa`),
+    enabled: Boolean(token && wsId),
+  });
+
+  // Select first cited atom automatically so Evidence Inspector is populated on arrival
+  useEffect(() => {
+    if (!selectedRefCode && findings.length > 0) {
+      const firstRef = findings.find((f) => f.cited_atom_ids.length > 0)?.cited_atom_ids[0];
+      if (firstRef) setSelectedRefCode(firstRef);
+    }
+  }, [findings, selectedRefCode]);
+
+  const { data: inspectedEvidence, isFetching: evidenceLoading } = useQuery<EvidenceDetail>({
+    queryKey: ["evidence", wsId, selectedRefCode],
+    queryFn: () =>
+      apiFetch<EvidenceDetail>(
+        `/api/v1/workspaces/${wsId}/sources/evidence/${encodeURIComponent(selectedRefCode!)}`
+      ),
+    enabled: Boolean(token && wsId && selectedRefCode),
+  });
+
+  const runReckoningMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<FindingItem[]>(`/api/v1/workspaces/${wsId}/findings/run`, {
+        method: "POST",
+      }),
+    onSuccess: async (created) => {
+      setErrorNote(null);
+      setStatusNote(`Reckoning complete · ${created.length} grounded findings synthesized.`);
+      setOpenChallengeId(null);
+      await queryClient.invalidateQueries({ queryKey: ["findings", wsId] });
+    },
+    onError: (err) => {
+      setStatusNote(null);
+      setErrorNote(err instanceof ApiError ? err.message : "Reckoning synthesis failed.");
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ findingId, status }: { findingId: string; status: "ACCEPTED" | "DISMISSED" | "PROPOSED" }) =>
+      apiFetch<FindingItem>(`/api/v1/workspaces/${wsId}/findings/${findingId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["findings", wsId] });
+    },
+  });
+
+  const challengeMutation = useMutation({
+    mutationFn: ({ findingId, userChallenge }: { findingId: string; userChallenge: string }) =>
+      apiFetch<{ finding: FindingItem; revision: RevisionItem }>(
+        `/api/v1/workspaces/${wsId}/findings/${findingId}/challenge`,
+        {
+          method: "POST",
+          body: JSON.stringify({ user_challenge: userChallenge }),
+        }
+      ),
+    onSuccess: async (res, vars) => {
+      setErrorNote(null);
+      setChallengeInputs((prev) => ({ ...prev, [vars.findingId]: "" }));
+      setStatusNote(
+        res.revision.outcome === "REVISED"
+          ? `Finding revised to v${res.finding.version}. Downstream Plan & Monograph marked STALE.`
+          : "Record held ground against challenge with cited evidence."
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["findings", wsId] }),
+        queryClient.invalidateQueries({ queryKey: ["plan", wsId] }),
+        queryClient.invalidateQueries({ queryKey: ["story", wsId] }),
+      ]);
+    },
+    onError: (err) => {
+      setErrorNote(err instanceof ApiError ? err.message : "Challenge submission failed.");
+    },
+  });
+
+  const askMutation = useMutation({
+    mutationFn: (question: string) =>
+      apiFetch<{ user_message: QAMessageItem; assistant_message: QAMessageItem }>(
+        `/api/v1/workspaces/${wsId}/qa/ask`,
+        {
+          method: "POST",
+          body: JSON.stringify({ question }),
+        }
+      ),
+    onSuccess: async (res) => {
+      setErrorNote(null);
+      setQuestionInput("");
+      if (res.assistant_message.citations.length > 0) {
+        setSelectedRefCode(res.assistant_message.citations[0]);
+      }
+      await queryClient.invalidateQueries({ queryKey: ["qa", wsId] });
+    },
+    onError: (err) => {
+      setErrorNote(err instanceof ApiError ? err.message : "Unable to interrogate record.");
+    },
+  });
+
+  const toggleSourcePrivacyMutation = useMutation({
+    mutationFn: ({ sourceId, isPrivate }: { sourceId: string; isPrivate: boolean }) =>
+      apiFetch(`/api/v1/workspaces/${wsId}/sources/${sourceId}/privacy`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_private: isPrivate }),
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["evidence", wsId, selectedRefCode] }),
+        queryClient.invalidateQueries({ queryKey: ["findings", wsId] }),
+        queryClient.invalidateQueries({ queryKey: ["sources", wsId] }),
+      ]);
+    },
+  });
+
+  const filteredFindings = useMemo(() => {
+    if (filterKind === "ALL") return findings;
+    return findings.filter((f) => f.kind === filterKind);
+  }, [findings, filterKind]);
+
+  const handleAskSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!questionInput.trim()) return;
+    askMutation.mutate(questionInput.trim());
+  };
+
+  const acceptedCount = findings.filter((f) => f.status === "ACCEPTED").length;
+  const revisedCount = findings.filter((f) => f.status === "REVISED").length;
+
+  return (
+    <div className="space-y-10">
+      {/* Page opening */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-8">
+        <div className="space-y-3">
+          <span className="app-kicker text-seal-light block">
+            02 / THE RECKONING DESK · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
+          </span>
+          <h1 className="app-display text-4xl md:text-5xl text-paper">
+            Where memory and <span className="italic text-seal-light">record</span> meet.
+          </h1>
+          <p className="text-sm md:text-base text-muted max-w-2xl">
+            Inspect patterns, turning points, and silence blind spots. Click any citation to read the source passage,
+            challenge conclusions where off-record context matters, or ask the record directly.
+          </p>
+          <p className="app-kicker text-muted pt-1">
+            {findings.length} FINDINGS · {acceptedCount} ACCEPTED · {revisedCount} REVISED
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            disabled={runReckoningMutation.isPending || !wsId}
+            onClick={() => runReckoningMutation.mutate()}
+            className="seal-action"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>
+              {runReckoningMutation.isPending ? "Synthesizing..." : "Run Reckoning Synthesis"}
+            </span>
+          </button>
+          <Link href="/monograph" className="ghost-action">
+            Plan & Monograph →
+          </Link>
+        </div>
+      </div>
+
+      {statusNote && (
+        <div className="border-l-2 border-success bg-ink-raised px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-paper">
+          <Check className="w-4 h-4 text-success shrink-0" />
+          <span>{statusNote}</span>
+        </div>
+      )}
+      {errorNote && (
+        <div role="alert" className="border-l-2 border-danger bg-ink-raised px-4 py-3 text-xs font-mono text-danger">
+          {errorNote}
+        </div>
+      )}
+
+      {/* Main Asymmetric Desk: Findings + Q&A on left, Fixed Evidence Inspector on right */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-8 space-y-10">
+          {/* Findings Register */}
+          <section className="product-panel">
+            <div className="px-6 py-4 border-b border-line flex flex-wrap items-center justify-between gap-4">
+              <span className="app-kicker text-paper">
+                FINDINGS REGISTER ({filteredFindings.length})
+              </span>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: "ALL", label: "ALL" },
+                    { key: "PATTERN", label: "PATTERNS" },
+                    { key: "TURNING_POINT", label: "TURNING POINTS" },
+                    { key: "BLIND_SPOT", label: "BLIND SPOTS" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setFilterKind(tab.key)}
+                    className={`px-2.5 py-1.5 app-kicker border cursor-pointer transition-colors ${
+                      filterKind === tab.key
+                        ? "border-seal bg-seal text-[#fffaf0]"
+                        : "border-line text-muted hover:text-paper"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {findingsLoading ? (
+              <div className="p-6 space-y-4">
+                <div className="h-24 bg-ink-soft border border-line animate-pulse" />
+                <div className="h-24 bg-ink-soft border border-line animate-pulse" />
+              </div>
+            ) : filteredFindings.length === 0 ? (
+              <div className="p-10 text-center space-y-3">
+                <p className="font-serif text-xl text-paper">
+                  No findings generated yet for this filter.
+                </p>
+                <p className="text-sm text-muted">
+                  Click &ldquo;Run Reckoning Synthesis&rdquo; to analyze your Ledger sources and 12-month telemetry.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-line">
+                {filteredFindings.map((finding) => {
+                  const isChallengeOpen = openChallengeId === finding.id;
+                  const isBlindSpot = finding.kind === "BLIND_SPOT";
+
+                  return (
+                    <div key={finding.id} className="p-6 space-y-4">
+                      {/* Row Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span
+                            className={`app-kicker ${
+                              isBlindSpot ? "text-seal-light" : "text-muted"
+                            }`}
+                          >
+                            {finding.kind.replace("_", " ")} / {finding.evidence_strength} EVIDENCE / V{finding.version}
+                          </span>
+
+                          <span
+                            className={`app-kicker px-2 py-0.5 border ${
+                              finding.status === "ACCEPTED"
+                                ? "border-success text-success"
+                                : finding.status === "REVISED"
+                                ? "border-seal text-seal-light"
+                                : "border-line text-muted"
+                            }`}
+                          >
+                            {finding.status}
+                          </span>
+
+                          {finding.contains_private_evidence && (
+                            <span className="app-kicker px-2 py-0.5 border border-danger text-danger inline-flex items-center gap-1">
+                              <Lock className="w-2.5 h-2.5" />
+                              PRIVATE SOURCE
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenChallengeId(isChallengeOpen ? null : finding.id)
+                            }
+                            className={`px-3 py-1.5 app-kicker border cursor-pointer transition-colors ${
+                              isChallengeOpen
+                                ? "border-seal bg-seal text-[#fffaf0]"
+                                : "border-line text-paper hover:border-seal"
+                            }`}
+                          >
+                            {isChallengeOpen ? "Close Tension" : "Challenge"}
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={statusMutation.isPending}
+                            onClick={() =>
+                              statusMutation.mutate({
+                                findingId: finding.id,
+                                status: finding.status === "ACCEPTED" ? "PROPOSED" : "ACCEPTED",
+                              })
+                            }
+                            className={`px-3 py-1.5 app-kicker border cursor-pointer transition-colors ${
+                              finding.status === "ACCEPTED"
+                                ? "border-success text-success bg-ink"
+                                : "border-line text-muted hover:text-paper"
+                            }`}
+                          >
+                            {finding.status === "ACCEPTED" ? "Accepted ✓" : "Accept"}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Title & Serif Thesis */}
+                      <div className="space-y-2">
+                        <h2 className="font-mono text-xs uppercase tracking-wider text-muted">
+                          {finding.title}
+                        </h2>
+                        <p className="font-serif text-xl md:text-[22px] leading-snug text-paper">
+                          {finding.thesis}
+                        </p>
+                      </div>
+
+                      {/* Citations + Epistemic Caveat */}
+                      <div className="space-y-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="app-kicker text-muted">CITED:</span>
+                          {finding.cited_atom_ids.length === 0 ? (
+                            <span className="font-mono text-xs text-muted">No direct atoms cited</span>
+                          ) : (
+                            finding.cited_atom_ids.map((code) => (
+                              <button
+                                key={code}
+                                type="button"
+                                onClick={() => setSelectedRefCode(code)}
+                                className={`font-mono text-xs px-2 py-0.5 border cursor-pointer transition-colors ${
+                                  selectedRefCode === code
+                                    ? "border-seal bg-seal text-[#fffaf0]"
+                                    : "border-line bg-ink text-seal-light hover:border-seal"
+                                }`}
+                              >
+                                [{code}]
+                              </button>
+                            ))
+                          )}
+                        </div>
+
+                        <p className="text-xs text-muted border-l border-line pl-3">
+                          <span className="font-mono uppercase text-[10px] tracking-wider text-paper/70 mr-1.5">
+                            Caveat:
+                          </span>
+                          {finding.epistemic_caveat}
+                        </p>
+                      </div>
+
+                      {/* Inline Challenge Tension Panel */}
+                      <AnimatePresence>
+                        {isChallengeOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: 4 }}
+                            transition={{ duration: 0.2 }}
+                            className="mt-4 border border-seal/60 bg-ink-soft"
+                          >
+                            <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-line">
+                              {/* Left: What the record shows + revision history */}
+                              <div className="md:col-span-6 p-5 space-y-3">
+                                <span className="app-kicker text-muted block">
+                                  WHAT THE RECORD SHOWS (V{finding.version})
+                                </span>
+                                <p className="text-sm text-paper/90 leading-relaxed">
+                                  {finding.thesis}
+                                </p>
+
+                                {finding.revisions && finding.revisions.length > 0 && (
+                                  <div className="pt-3 border-t border-line space-y-3">
+                                    <span className="app-kicker text-seal-light block">
+                                      REVISION HISTORY ({finding.revisions.length})
+                                    </span>
+                                    {finding.revisions.map((rev) => (
+                                      <div key={rev.id} className="space-y-1.5 text-xs border-l-2 border-seal pl-3">
+                                        <div className="flex items-center justify-between">
+                                          <span className="app-kicker text-paper">
+                                            {rev.outcome} · V{rev.version}
+                                          </span>
+                                        </div>
+                                        <p className="text-muted italic">
+                                          &ldquo;{rev.user_challenge}&rdquo;
+                                        </p>
+                                        <p className="text-paper/90">{rev.assistant_response}</p>
+                                        {rev.outcome === "REVISED" && rev.previous_thesis !== rev.new_thesis && (
+                                          <p className="font-mono text-[11px] text-muted pt-1">
+                                            Prior thesis: {rev.previous_thesis}
+                                          </p>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Right: User Challenge / Off-Record Reality */}
+                              <div className="md:col-span-6 p-5 space-y-3">
+                                <span className="app-kicker text-seal-light block">
+                                  YOUR CHALLENGE / OFF-RECORD REALITY
+                                </span>
+                                <textarea
+                                  rows={4}
+                                  value={challengeInputs[finding.id] ?? ""}
+                                  onChange={(e) =>
+                                    setChallengeInputs((prev) => ({
+                                      ...prev,
+                                      [finding.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Push back with off-record context (e.g. 'August meetings were a planned 3-week product sprint with full recovery in September') or contest an interpretation..."
+                                  className="w-full bg-ink border border-line p-3 text-sm text-paper placeholder:text-muted/50"
+                                />
+                                <div className="flex items-center justify-between gap-3">
+                                  <span className="font-mono text-[10px] text-muted">
+                                    Revising marks Plan &amp; Monograph STALE
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      challengeMutation.isPending ||
+                                      !(challengeInputs[finding.id] ?? "").trim()
+                                    }
+                                    onClick={() =>
+                                      challengeMutation.mutate({
+                                        findingId: finding.id,
+                                        userChallenge: challengeInputs[finding.id] ?? "",
+                                      })
+                                    }
+                                    className="seal-action"
+                                  >
+                                    {challengeMutation.isPending
+                                      ? "Evaluating..."
+                                      : "Submit Challenge →"}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Ask the Record — Interrogation Field + Memoranda */}
+          <section className="product-panel p-6 space-y-6">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-seal-light" />
+                <span className="app-kicker text-seal-light">
+                  ASK THE RECORD · HYBRID SQL &amp; VECTOR MEMORANDUM
+                </span>
+              </div>
+              <p className="text-sm text-muted">
+                Interrogate any month, pattern, or contradiction across your ingested ledger.
+              </p>
+            </div>
+
+            <form onSubmit={handleAskSubmit} className="space-y-3">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  type="text"
+                  value={questionInput}
+                  onChange={(e) => setQuestionInput(e.target.value)}
+                  placeholder="Ask a direct question about your year..."
+                  className="flex-1 bg-ink border border-line px-4 py-3 text-sm text-paper placeholder:text-muted/50"
+                />
+                <button
+                  type="submit"
+                  disabled={askMutation.isPending || !questionInput.trim()}
+                  className="seal-action shrink-0"
+                >
+                  {askMutation.isPending ? "Querying..." : "Ask Record →"}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5 pt-1">
+                {EXAMPLE_QUESTIONS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => setQuestionInput(q)}
+                    className="text-xs text-muted hover:text-seal-light underline underline-offset-4 cursor-pointer text-left"
+                  >
+                    &ldquo;{q}&rdquo;
+                  </button>
+                ))}
+              </div>
+            </form>
+
+            {/* Memorandum Thread */}
+            <div className="space-y-4 pt-2 border-t border-line">
+              {qaLoading ? (
+                <div className="h-20 bg-ink-soft border border-line animate-pulse" />
+              ) : qaMessages.length === 0 ? (
+                <p className="font-mono text-xs text-muted">
+                  No interrogations recorded yet. Ask a question above to generate a cited Memorandum.
+                </p>
+              ) : (
+                qaMessages.map((msg) =>
+                  msg.role === "USER" ? (
+                    <div key={msg.id} className="pt-3">
+                      <span className="app-kicker text-muted block mb-1">
+                        INQUIRY
+                      </span>
+                      <p className="font-serif text-lg text-paper">{msg.content}</p>
+                    </div>
+                  ) : (
+                    <div
+                      key={msg.id}
+                      className="bg-ink-soft border border-line p-5 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="app-kicker text-seal-light">
+                          MEMORANDUM · {msg.evidence_strength ?? "MODERATE"} EVIDENCE
+                        </span>
+                      </div>
+
+                      <div className="text-sm text-paper/90 leading-relaxed whitespace-pre-wrap">
+                        {msg.content}
+                      </div>
+
+                      {msg.citations && msg.citations.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <span className="app-kicker text-muted">CITATIONS:</span>
+                          {msg.citations.map((code) => (
+                            <button
+                              key={code}
+                              type="button"
+                              onClick={() => setSelectedRefCode(code)}
+                              className={`font-mono text-xs px-2 py-0.5 border cursor-pointer ${
+                                selectedRefCode === code
+                                  ? "border-seal bg-seal text-[#fffaf0]"
+                                  : "border-line bg-ink text-seal-light hover:border-seal"
+                              }`}
+                            >
+                              [{code}]
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {msg.epistemic_caveat && (
+                        <p className="text-xs text-muted border-l border-seal/60 pl-3">
+                          <span className="font-mono uppercase text-[10px] tracking-wider text-seal-light mr-1.5">
+                            Limit of record:
+                          </span>
+                          {msg.epistemic_caveat}
+                        </p>
+                      )}
+                    </div>
+                  )
+                )
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Fixed Right-Hand Evidence Inspector Rail */}
+        <aside className="lg:col-span-4 lg:sticky lg:top-6 product-panel p-6 space-y-5">
+          <div className="border-b border-line pb-4 space-y-1">
+            <span className="app-kicker text-seal-light block">
+              EVIDENCE INSPECTOR
+            </span>
+            <p className="text-xs text-muted">
+              Click any [EV-XXX] citation to inspect the verbatim source record.
+            </p>
+          </div>
+
+          {!selectedRefCode ? (
+            <div className="py-8 text-center space-y-2">
+              <p className="font-serif text-lg text-paper">No citation selected</p>
+              <p className="text-xs text-muted">
+                Select any [EV-XXX] tag in a Finding or Memorandum to verify its underlying artifact.
+              </p>
+            </div>
+          ) : evidenceLoading ? (
+            <div className="h-40 bg-ink-soft border border-line animate-pulse" />
+          ) : inspectedEvidence ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="app-kicker text-paper">
+                  CITATION / {inspectedEvidence.ref_code} · {inspectedEvidence.month_key}
+                </span>
+                <button
+                  type="button"
+                  disabled={toggleSourcePrivacyMutation.isPending}
+                  onClick={() =>
+                    toggleSourcePrivacyMutation.mutate({
+                      sourceId: inspectedEvidence.source_id,
+                      isPrivate: !inspectedEvidence.is_private,
+                    })
+                  }
+                  className={`px-2.5 py-1 app-kicker border inline-flex items-center gap-1.5 cursor-pointer ${
+                    inspectedEvidence.is_private
+                      ? "border-danger text-danger bg-ink"
+                      : "border-line text-muted hover:text-paper"
+                  }`}
+                >
+                  {inspectedEvidence.is_private ? (
+                    <>
+                      <Lock className="w-3 h-3" />
+                      <span>PRIVATE</span>
+                    </>
+                  ) : (
+                    <>
+                      <LockOpen className="w-3 h-3" />
+                      <span>SHARED</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="bg-ink-soft border border-line p-4 space-y-3">
+                <p className="text-sm leading-relaxed text-paper whitespace-pre-wrap">
+                  {inspectedEvidence.content}
+                </p>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-3 pt-2 border-t border-line font-mono text-xs">
+                <div>
+                  <dt className="app-kicker text-muted">SOURCE</dt>
+                  <dd className="text-paper mt-1 break-all">{inspectedEvidence.source_filename}</dd>
+                </div>
+                <div>
+                  <dt className="app-kicker text-muted">MODALITY</dt>
+                  <dd className="text-paper mt-1">{inspectedEvidence.modality}</dd>
+                </div>
+                <div>
+                  <dt className="app-kicker text-muted">SOURCE TYPE</dt>
+                  <dd className="text-paper mt-1">{inspectedEvidence.source_type}</dd>
+                </div>
+                <div>
+                  <dt className="app-kicker text-muted">METRIC</dt>
+                  <dd className="text-paper mt-1">
+                    {inspectedEvidence.numeric_value !== null
+                      ? inspectedEvidence.numeric_value
+                      : "—"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ) : (
+            <p className="text-xs font-mono text-danger">
+              Could not load atom {selectedRefCode}.
+            </p>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
