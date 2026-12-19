@@ -136,7 +136,7 @@ export default function MonographPage() {
     onSuccess: async (created) => {
       setErrorNote(null);
       setStatusNote(
-        `Monograph synthesized for ${created.audience} · ${created.privacy_audit.excluded_atoms ?? 0} private atoms excluded · ${created.privacy_audit.leaks_detected ?? 0} leaks.`
+        `Story ready for ${created.audience.replace("_", " ")} · ${created.privacy_audit.excluded_atoms ?? 0} private entries hidden · ${created.privacy_audit.leaks_detected ?? 0} leaks.`
       );
       await queryClient.invalidateQueries({ queryKey: ["story", wsId] });
     },
@@ -187,14 +187,14 @@ export default function MonographPage() {
       <div className="no-print flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-3">
           <span className="app-kicker text-seal-light block">
-            03 / PLAN &amp; MONOGRAPH · YEAR-AHEAD PLAN &amp; SHAREABLE YEAR-IN-REVIEW STORY · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
+            03 / PLAN &amp; STORY · NEXT YEAR&apos;S PLAN &amp; SHAREABLE SUMMARY · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
           </span>
           <h1 className="app-display text-4xl md:text-5xl text-paper">
-            Turn honest <span className="italic text-seal-light">reckoning</span> into next year.
+            Turn honest <span className="italic text-seal-light">insights</span> into next year.
           </h1>
           <p className="text-sm md:text-base text-muted max-w-2xl">
-            Convert grounded findings into realistic Keep / Stop / Change commitments, capacity guardrails,
-            and a privacy-audited Annual Monograph on vellum.
+            Turn your insights into a realistic Keep / Stop / Change plan, set clear limits,
+            and create a shareable year-in-review story that hides all private files.
           </p>
         </div>
 
@@ -207,10 +207,10 @@ export default function MonographPage() {
           <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? "animate-spin" : ""}`} />
           <span>
             {isGenerating
-              ? "Generating..."
+              ? "Writing..."
               : activeTab === "plan"
-              ? "Regenerate Year Plan"
-              : "Generate Vellum Monograph"}
+              ? "Create Year Plan"
+              : "Write Shareable Story"}
           </span>
         </button>
       </div>
@@ -238,7 +238,7 @@ export default function MonographPage() {
               : "border-transparent text-muted hover:text-paper"
           }`}
         >
-          01 / YEAR-AHEAD PLAN {plan?.is_stale ? "· STALE" : ""}
+          01 / NEXT YEAR&apos;S PLAN {plan?.is_stale ? "· NEEDS REFRESH" : ""}
         </button>
         <button
           type="button"
@@ -249,7 +249,7 @@ export default function MonographPage() {
               : "border-transparent text-muted hover:text-paper"
           }`}
         >
-          02 / ANNUAL MONOGRAPH (VELLUM) {story?.is_stale ? "· STALE" : ""}
+          02 / SHAREABLE STORY {story?.is_stale ? "· NEEDS REFRESH" : ""}
         </button>
       </div>
 
@@ -259,9 +259,9 @@ export default function MonographPage() {
           {plan?.is_stale && (
             <div className="border border-seal bg-ink-raised px-5 py-4 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
-                <span className="app-kicker text-seal-light block">STALE · REVISION DETECTED</span>
+                <span className="app-kicker text-seal-light block">NEEDS REFRESH · INSIGHTS CHANGED</span>
                 <p className="text-sm text-muted">
-                  Findings or privacy locks changed since this plan was generated. Regenerate to sync.
+                  Your insights or privacy locks changed since this plan was created. Click Refresh to update it.
                 </p>
               </div>
               <button
@@ -270,7 +270,7 @@ export default function MonographPage() {
                 disabled={generatePlanMutation.isPending}
                 className="ghost-action"
               >
-                Sync Plan →
+                Refresh Plan →
               </button>
             </div>
           )}
@@ -279,18 +279,18 @@ export default function MonographPage() {
             <div className="h-48 product-panel animate-pulse" />
           ) : !plan ? (
             <div className="product-panel p-10 text-center space-y-3">
-              <p className="font-serif text-xl text-paper">No Year-Ahead Plan generated yet.</p>
+              <p className="font-serif text-xl text-paper">No Year Plan created yet.</p>
               <p className="text-sm text-muted">
-                Click &ldquo;Regenerate Year Plan&rdquo; above to turn your Findings into Keep / Stop / Change commitments.
+                First generate insights on the <Link href="/reckoning" className="text-seal-light underline">Insights</Link> tab, then click &ldquo;Create Year Plan&rdquo; above.
               </p>
             </div>
           ) : (
             <>
-              {/* First Decisive Move */}
+              {/* First Step */}
               <section className="product-panel border-l-4 border-l-seal p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="space-y-2.5">
                   <span className="app-kicker text-seal-light block">
-                    FIRST DECISIVE MOVE
+                    YOUR FIRST STEP
                   </span>
                   <p className="font-serif text-2xl md:text-3xl text-paper leading-snug">
                     {plan.first_decisive_move?.action}
@@ -455,9 +455,9 @@ export default function MonographPage() {
           {story?.is_stale && (
             <div className="no-print border border-seal bg-ink-raised px-5 py-4 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
-                <span className="app-kicker text-seal-light block">STALE · SOURCE OR REVISION CHANGED</span>
+                <span className="app-kicker text-seal-light block">NEEDS REFRESH · FILES OR INSIGHTS CHANGED</span>
                 <p className="text-sm text-muted">
-                  Regenerate the monograph to reflect your updated findings and privacy boundaries.
+                  Refresh your story to reflect your latest insights and privacy settings.
                 </p>
               </div>
               <button
@@ -466,7 +466,7 @@ export default function MonographPage() {
                 disabled={generateStoryMutation.isPending}
                 className="ghost-action"
               >
-                Regenerate Essay →
+                Refresh Story →
               </button>
             </div>
           )}
@@ -475,25 +475,25 @@ export default function MonographPage() {
             <div className="h-96 paper-panel animate-pulse" />
           ) : !story ? (
             <div className="product-panel p-10 text-center space-y-3">
-              <p className="font-serif text-xl text-paper">No Annual Monograph generated yet.</p>
+              <p className="font-serif text-xl text-paper">No Year-in-Review Story written yet.</p>
               <p className="text-sm text-muted">
-                Choose an audience above and click &ldquo;Generate Vellum Monograph&rdquo; to compose a privacy-audited essay.
+                Pick who this story is for above and click &ldquo;Write Shareable Story&rdquo; to generate a privacy-checked summary.
               </p>
             </div>
           ) : (
             <article className="paper-panel p-8 sm:p-12 md:p-16 max-w-3xl mx-auto shadow-[18px_20px_0_rgba(207,77,60,0.68)]">
-              {/* Narrow Monograph Header + Privacy Audit Stamp */}
+              {/* Narrow Story Header + Privacy Check Stamp */}
               <header className="border-b border-ink/15 pb-6 mb-8 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <span className="app-kicker text-seal-deep">
-                    ANNUAL MONOGRAPH · {story.audience.replace("_", " ")}
+                    YEAR-IN-REVIEW STORY · {story.audience.replace("_", " ")}
                   </span>
 
                   <span className="app-kicker text-ink/75 inline-flex items-center gap-1.5 border border-ink/20 px-2.5 py-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-seal-deep" />
                     <span>
-                      {story.privacy_audit?.excluded_atoms ?? 0} PRIVATE EXCLUDED ·{" "}
-                      {story.privacy_audit?.redacted_terms_blocked ?? 0} TERMS BLOCKED ·{" "}
+                      {story.privacy_audit?.excluded_atoms ?? 0} PRIVATE HIDDEN ·{" "}
+                      {story.privacy_audit?.redacted_terms_blocked ?? 0} WORDS BLOCKED ·{" "}
                       {story.privacy_audit?.leaks_detected ?? 0} LEAKS
                     </span>
                   </span>

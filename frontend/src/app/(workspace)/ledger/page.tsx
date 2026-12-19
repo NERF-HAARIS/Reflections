@@ -107,7 +107,7 @@ export default function LedgerPage() {
       const totalNewAtoms = created.reduce((acc, s) => acc + s.atom_count, 0);
       setErrorNote(null);
       setStatusNote(
-        `Ingested ${created.length} source${created.length === 1 ? "" : "s"} · ${totalNewAtoms} evidence atoms indexed.`
+        `Added ${created.length} file${created.length === 1 ? "" : "s"} · ${totalNewAtoms} entries saved.`
       );
       await refreshLedger();
     },
@@ -133,7 +133,7 @@ export default function LedgerPage() {
     },
     onSuccess: async (created) => {
       setErrorNote(null);
-      setStatusNote(`Saved '${created.filename}' · ${created.atom_count} evidence atoms indexed.`);
+      setStatusNote(`Saved '${created.filename}' · ${created.atom_count} entries added.`);
       setNoteTitle("");
       setNoteDate("");
       setNoteContent("");
@@ -160,8 +160,8 @@ export default function LedgerPage() {
       setErrorNote(null);
       setStatusNote(
         updated.is_private
-          ? `Locked '${updated.filename}' as PRIVATE (excluded from public monographs).`
-          : `Unlocked '${updated.filename}' as SHARED.`
+          ? `Locked '${updated.filename}' as PRIVATE (hidden from shared stories).`
+          : `Set '${updated.filename}' as SHARED.`
       );
       await refreshLedger();
     },
@@ -178,7 +178,7 @@ export default function LedgerPage() {
     },
     onSuccess: async () => {
       setErrorNote(null);
-      setStatusNote("Source removed and 12-month telemetry recomputed.");
+      setStatusNote("File removed and monthly summary updated.");
       await refreshLedger();
     },
     onError: (err) => {
@@ -258,21 +258,21 @@ export default function LedgerPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-3">
           <span className="app-kicker text-seal-light block">
-            01 / THE LEDGER · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
+            01 / MY FILES · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
           </span>
           <h1 className="app-display text-4xl md:text-5xl text-paper">
             Bring the raw <span className="italic text-seal-light">record</span> of your year.
           </h1>
           <p className="text-sm md:text-base text-muted max-w-2xl">
-            Upload calendars, journals, CSVs, or retrospectives. Lock anything private before synthesis.
+            Upload your calendars, journal notes, expense CSVs, or team updates. Mark anything personal as Private before analysing.
           </p>
           <p className="app-kicker text-muted pt-1">
-            {sources.length} SOURCES · {totalAtoms} ATOMS · {privateSourcesCount} PRIVATE LOCKED
+            {sources.length} FILES · {totalAtoms} ENTRIES · {privateSourcesCount} MARKED PRIVATE
           </p>
         </div>
 
         <Link href="/reckoning" className="seal-action shrink-0">
-          Run Reckoning →
+          View Insights →
         </Link>
       </div>
 
@@ -289,23 +289,23 @@ export default function LedgerPage() {
         </div>
       )}
 
-      {/* 12-Month Coverage & Silence Strip */}
+      {/* 12-Month Activity & Gaps Strip */}
       <section className="product-panel p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
           <div className="space-y-1">
             <span className="app-kicker text-paper block">
-              12-MONTH COVERAGE & SILENCE STRIP
+              MONTH-BY-MONTH ACTIVITY
             </span>
             <p className="text-xs text-muted">
-              Months with fewer than 3 records are marked THIN; extended gaps in reflective entries are marked SILENCE.
+              Each number shows how many entries (events, notes, or rows) were found for that month. Months with fewer than 3 entries show LOW DATA.
             </p>
           </div>
           <div className="flex items-center gap-5">
             <span className="app-kicker text-muted">
-              ■ COVERED (≥ 3 ATOMS)
+              ■ GOOD DATA (3+ ENTRIES)
             </span>
             <span className="app-kicker text-seal-light">
-              □ THIN / SILENCE GAP
+              □ LOW DATA / QUIET MONTH
             </span>
           </div>
         </div>
@@ -355,15 +355,15 @@ export default function LedgerPage() {
                     </div>
                     {isThin ? (
                       <span className="app-kicker text-seal-light block">
-                        THIN · &lt;3
+                        LOW DATA · &lt;3
                       </span>
                     ) : hasSilence ? (
                       <span className="app-kicker text-seal-light block">
-                        SILENCE {row?.silence_gap_days}D
+                        QUIET · {row?.silence_gap_days}D
                       </span>
                     ) : (
                       <span className="app-kicker text-success block">
-                        COVERED
+                        GOOD DATA
                       </span>
                     )}
                   </div>
@@ -382,10 +382,10 @@ export default function LedgerPage() {
           <section className="product-panel p-6 space-y-5">
             <div className="space-y-1">
               <span className="app-kicker text-seal-light block">
-                UPLOAD ARTIFACTS
+                UPLOAD FILES
               </span>
               <p className="text-xs text-muted">
-                Parsed strictly in memory—supported: .ics, .csv, .md, .txt, .pdf, .docx
+                Read directly in memory—supported: .ics, .csv, .md, .txt, .pdf, .docx
               </p>
             </div>
 
@@ -540,10 +540,10 @@ export default function LedgerPage() {
           <section className="product-panel">
             <div className="px-6 py-4 border-b border-line flex items-center justify-between">
               <span className="app-kicker text-paper">
-                SOURCE REGISTER ({sources.length})
+                YOUR UPLOADED FILES ({sources.length})
               </span>
               <span className="app-kicker text-muted">
-                PRIVACY BOUNDARY CONTROL
+                PRIVACY CONTROLS
               </span>
             </div>
 
@@ -555,10 +555,10 @@ export default function LedgerPage() {
             ) : sources.length === 0 ? (
               <div className="p-8 text-center space-y-2">
                 <p className="font-serif text-lg text-paper">
-                  No sources in this ledger yet.
+                  No files uploaded yet.
                 </p>
                 <p className="text-sm text-muted">
-                  Upload a calendar export (.ics) or paste three journal entries to begin your ledger.
+                  Upload a calendar (.ics), expense CSV, or paste a few journal notes on the left to get started.
                 </p>
               </div>
             ) : (
@@ -578,7 +578,7 @@ export default function LedgerPage() {
                         </span>
                       </div>
                       <p className="font-mono text-xs text-muted">
-                        {src.atom_count} evidence atom{src.atom_count === 1 ? "" : "s"}
+                        {src.atom_count} entr{src.atom_count === 1 ? "y" : "ies"} found
                       </p>
                     </div>
 
@@ -627,14 +627,14 @@ export default function LedgerPage() {
             )}
           </section>
 
-          {/* Redacted Terms Registry */}
+          {/* Words to Always Hide */}
           <section className="product-panel p-6 space-y-4">
             <div className="space-y-1">
               <span className="app-kicker text-paper block">
-                REDACTED TERMS FIREWALL
+                WORDS TO ALWAYS HIDE
               </span>
               <p className="text-xs text-muted">
-                Specific names, medical terms, or private topics listed here are stripped before and audited after generating any shareable Monograph.
+                Add names, clinics, or personal topics you never want appearing in any shared year-in-review story.
               </p>
             </div>
 
@@ -643,7 +643,7 @@ export default function LedgerPage() {
                 type="text"
                 value={newTerm}
                 onChange={(e) => setNewTerm(e.target.value)}
-                placeholder="Add a term to redact (e.g. clinic name, person, medication)..."
+                placeholder="Add a word or name to hide (e.g. clinic name, person, medicine)..."
                 className="flex-1 bg-ink border border-line px-3.5 py-2 text-sm text-paper placeholder:text-muted/50"
               />
               <button
@@ -659,7 +659,7 @@ export default function LedgerPage() {
             <div className="flex flex-wrap gap-2 pt-1">
               {(activeWorkspace?.redacted_terms ?? []).length === 0 ? (
                 <span className="font-mono text-xs text-muted">
-                  No redacted terms configured yet.
+                  No hidden words added yet.
                 </span>
               ) : (
                 (activeWorkspace?.redacted_terms ?? []).map((term) => (

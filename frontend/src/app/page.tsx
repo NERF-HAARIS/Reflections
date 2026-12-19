@@ -27,32 +27,32 @@ const PREVIEW_CONTENT: Record<
   }
 > = {
   ledger: {
-    kicker: "01 / SOURCE REGISTER · 2026 PERSONAL",
+    kicker: "01 / MY FILES · 2026 PERSONAL",
     status: "2 PRIVATE LOCKED",
     quote:
-      "August carried 114 calendar hours and a 26-day silence gap in your personal journal.",
-    sublabel: "SILENCE & COVERAGE STRIP",
-    detail: "08 AUG · THIN NARRATIVE (< 3 ENTRIES) · PRIVATE THERAPY NOTES EXCLUDED",
-    footerLeft: "4 SOURCES INDEXED · 142 ATOMS",
+      "August carried 114 meeting hours and a 26-day quiet gap with no journal notes.",
+    sublabel: "MONTH-BY-MONTH COVERAGE",
+    detail: "AUG · NO NOTES (26D) · PRIVATE HEALTH NOTES HIDDEN",
+    footerLeft: "4 FILES ADDED · 142 ENTRIES",
     footerRight: "LOCAL PRIVACY LOCK",
   },
   reckoning: {
     kicker: "BLIND SPOT / Q3 / STRONG EVIDENCE",
-    status: "V1 → REVISED",
+    status: "V1 → UPDATED",
     quote:
-      "Recurring Tuesday/Thursday syncs consumed 38% of deep-work mornings while stated priority was product craft.",
-    sublabel: "CITED RECORD ATOMS",
-    detail: "[EV-014] AUG CALENDAR · [EV-019] Q3 RETRO · [EV-031] JOURNAL SILENCE",
-    footerLeft: "RECORD ↔ CHALLENGE",
-    footerRight: "THIN-EVIDENCE HONESTY",
+      "Recurring Tuesday/Thursday calls took 38% of your mornings while your stated goal was deep focus work.",
+    sublabel: "BASED ON THESE ENTRIES",
+    detail: "[EV-014] AUG CALENDAR · [EV-019] Q3 NOTES · [EV-031] QUIET MONTH",
+    footerLeft: "DATA ↔ YOUR SIDE",
+    footerRight: "HONEST ABOUT GAPS",
   },
   monograph: {
-    kicker: "ANNUAL MONOGRAPH · VELLUM EDITION",
-    status: "0 LEAKS DETECTED",
+    kicker: "YEAR-IN-REVIEW STORY · PRINT EDITION",
+    status: "0 LEAKS FOUND",
     quote:
-      "A quieter year of fewer commitments, anchored by auditing recurring meetings before January 15.",
-    sublabel: "PRIVACY AUDIT STAMP",
-    detail: "12 PRIVATE ATOMS EXCLUDED · 3 REDACTED TERMS BLOCKED · PUBLIC SLUG READY",
+      "A calmer year with fewer commitments, starting with cutting recurring meetings before January 15.",
+    sublabel: "PRIVACY CHECK",
+    detail: "12 PRIVATE ENTRIES HIDDEN · 3 WORDS BLOCKED · SHARE LINK READY",
     footerLeft: "AUDIENCE / CLOSE CIRCLE",
     footerRight: "SHAREABLE /S/[SLUG]",
   },
@@ -154,15 +154,14 @@ export default function EntryCoverPage() {
               </h1>
 
               <p className="text-base md:text-[17px] leading-relaxed text-muted max-w-xl">
-                Bring calendars, journals, CSVs, and retrospectives. Uncover
-                patterns and silence gaps tied to evidence, challenge conclusions
-                where memory and record diverge, and leave with a grounded plan
-                and private-safe monograph.
+                Upload your calendars, journal notes, expense sheets, and team updates.
+                Spot real habits and quiet gaps, push back where AI misses context,
+                and leave with next year&apos;s plan and a private-safe story.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
                 <Link href="/signup" className="seal-action">
-                  Begin Your Ledger →
+                  Start Your Year Review →
                 </Link>
                 <button
                   type="button"
@@ -170,7 +169,7 @@ export default function EntryCoverPage() {
                   disabled={demoLoading}
                   className="ghost-action"
                 >
-                  {demoLoading ? "Opening Demo..." : "Open Demo Workspace →"}
+                  {demoLoading ? "Opening Demo..." : "Try Demo Workspace →"}
                 </button>
               </div>
 
@@ -218,9 +217,9 @@ export default function EntryCoverPage() {
                 <div className="grid grid-cols-3 border-b border-line">
                   {(
                     [
-                      { key: "ledger", label: "01 Ledger" },
-                      { key: "reckoning", label: "02 Reckoning" },
-                      { key: "monograph", label: "03 Monograph" },
+                      { key: "ledger", label: "01 My Files" },
+                      { key: "reckoning", label: "02 Insights" },
+                      { key: "monograph", label: "03 Plan & Story" },
                     ] as const
                   ).map((tab) => {
                     const isActive = activeTab === tab.key;

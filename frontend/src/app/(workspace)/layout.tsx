@@ -16,9 +16,9 @@ interface WorkspaceItem {
 }
 
 const NAV_ITEMS = [
-  { href: "/ledger", label: "01 / LEDGER" },
-  { href: "/reckoning", label: "02 / RECKONING" },
-  { href: "/monograph", label: "03 / MONOGRAPH" },
+  { href: "/ledger", label: "01 / MY FILES" },
+  { href: "/reckoning", label: "02 / INSIGHTS" },
+  { href: "/monograph", label: "03 / PLAN & STORY" },
 ];
 
 export default function WorkspaceLayout({

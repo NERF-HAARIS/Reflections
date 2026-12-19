@@ -135,13 +135,13 @@ export default function ReckoningPage() {
       }),
     onSuccess: async (created) => {
       setErrorNote(null);
-      setStatusNote(`Reckoning complete · ${created.length} grounded findings synthesized.`);
+      setStatusNote(`Analysis complete · ${created.length} insights backed by your entries.`);
       setOpenChallengeId(null);
       await queryClient.invalidateQueries({ queryKey: ["findings", wsId] });
     },
     onError: (err) => {
       setStatusNote(null);
-      setErrorNote(err instanceof ApiError ? err.message : "Reckoning synthesis failed.");
+      setErrorNote(err instanceof ApiError ? err.message : "Could not generate insights.");
     },
   });
 
@@ -170,8 +170,8 @@ export default function ReckoningPage() {
       setChallengeInputs((prev) => ({ ...prev, [vars.findingId]: "" }));
       setStatusNote(
         res.revision.outcome === "REVISED"
-          ? `Finding revised to v${res.finding.version}. Downstream Plan & Monograph marked STALE.`
-          : "Record held ground against challenge with cited evidence."
+          ? `Insight updated to v${res.finding.version}. Your Year Plan & Story now need a quick refresh.`
+          : "Your uploaded records strongly contradict that point, so the insight stayed as-is."
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["findings", wsId] }),
@@ -248,17 +248,16 @@ export default function ReckoningPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-3">
           <span className="app-kicker text-seal-light block">
-            02 / THE RECKONING DESK · PATTERNS, TURNING POINTS, BLIND SPOTS &amp; CHALLENGE · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
+            02 / YOUR YEAR INSIGHTS · PATTERNS, TURNING POINTS &amp; BLIND SPOTS · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
           </span>
           <h1 className="app-display text-4xl md:text-5xl text-paper">
             Where memory and <span className="italic text-seal-light">record</span> meet.
           </h1>
           <p className="text-sm md:text-base text-muted max-w-2xl">
-            Inspect patterns, turning points, and silence blind spots. Click any citation to read the source passage,
-            challenge conclusions where off-record context matters, or ask the record directly.
+            See patterns, turning points, and quiet blind spots from your files. Click any [EV-XXX] tag to read the original note or event, push back if something feels off, or ask a question below.
           </p>
           <p className="app-kicker text-muted pt-1">
-            {findings.length} FINDINGS · {acceptedCount} ACCEPTED · {revisedCount} REVISED
+            {findings.length} INSIGHTS · {acceptedCount} ACCEPTED · {revisedCount} UPDATED
           </p>
         </div>
 
@@ -271,11 +270,11 @@ export default function ReckoningPage() {
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>
-              {runReckoningMutation.isPending ? "Synthesizing..." : "Run Reckoning Synthesis"}
+              {runReckoningMutation.isPending ? "Analysing..." : "Generate Insights"}
             </span>
           </button>
           <Link href="/monograph" className="ghost-action">
-            Plan & Monograph →
+            Plan &amp; Story →
           </Link>
         </div>
       </div>
@@ -299,7 +298,7 @@ export default function ReckoningPage() {
           <section className="product-panel">
             <div className="px-6 py-4 border-b border-line flex flex-wrap items-center justify-between gap-4">
               <span className="app-kicker text-paper">
-                FINDINGS REGISTER ({filteredFindings.length})
+                KEY INSIGHTS ({filteredFindings.length})
               </span>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -335,10 +334,10 @@ export default function ReckoningPage() {
             ) : filteredFindings.length === 0 ? (
               <div className="p-10 text-center space-y-3">
                 <p className="font-serif text-xl text-paper">
-                  No findings generated yet for this filter.
+                  No insights generated yet for this tab.
                 </p>
                 <p className="text-sm text-muted">
-                  Click &ldquo;Run Reckoning Synthesis&rdquo; to analyze your Ledger sources and 12-month telemetry.
+                  Click &ldquo;Generate Insights&rdquo; above to analyse your uploaded files and monthly activity.
                 </p>
               </div>
             ) : (
@@ -392,7 +391,7 @@ export default function ReckoningPage() {
                                 : "border-line text-paper hover:border-seal"
                             }`}
                           >
-                            {isChallengeOpen ? "Close Tension" : "Challenge"}
+                            {isChallengeOpen ? "Close" : "Push Back"}
                           </button>
 
                           <button
@@ -425,12 +424,12 @@ export default function ReckoningPage() {
                         </p>
                       </div>
 
-                      {/* Citations + Epistemic Caveat */}
+                      {/* Citations + Missing Data Note */}
                       <div className="space-y-2 pt-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="app-kicker text-muted">CITED:</span>
+                          <span className="app-kicker text-muted">BASED ON:</span>
                           {finding.cited_atom_ids.length === 0 ? (
-                            <span className="font-mono text-xs text-muted">No direct atoms cited</span>
+                            <span className="font-mono text-xs text-muted">No specific entries linked</span>
                           ) : (
                             finding.cited_atom_ids.map((code) => (
                               <button
@@ -451,7 +450,7 @@ export default function ReckoningPage() {
 
                         <p className="text-xs text-muted border-l border-line pl-3">
                           <span className="font-mono uppercase text-[10px] tracking-wider text-paper/70 mr-1.5">
-                            Caveat:
+                            What&apos;s missing:
                           </span>
                           {finding.epistemic_caveat}
                         </p>
@@ -468,10 +467,10 @@ export default function ReckoningPage() {
                             className="mt-4 border border-seal/60 bg-ink-soft"
                           >
                             <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-line">
-                              {/* Left: What the record shows + revision history */}
+                              {/* Left: What your data shows + revision history */}
                               <div className="md:col-span-6 p-5 space-y-3">
                                 <span className="app-kicker text-muted block">
-                                  WHAT THE RECORD SHOWS (V{finding.version})
+                                  WHAT YOUR DATA SHOWS (V{finding.version})
                                 </span>
                                 <p className="text-sm text-paper/90 leading-relaxed">
                                   {finding.thesis}
@@ -480,13 +479,13 @@ export default function ReckoningPage() {
                                 {finding.revisions && finding.revisions.length > 0 && (
                                   <div className="pt-3 border-t border-line space-y-3">
                                     <span className="app-kicker text-seal-light block">
-                                      REVISION HISTORY ({finding.revisions.length})
+                                      UPDATE HISTORY ({finding.revisions.length})
                                     </span>
                                     {finding.revisions.map((rev) => (
                                       <div key={rev.id} className="space-y-1.5 text-xs border-l-2 border-seal pl-3">
                                         <div className="flex items-center justify-between">
                                           <span className="app-kicker text-paper">
-                                            {rev.outcome} · V{rev.version}
+                                            {rev.outcome === "REVISED" ? "UPDATED" : "KEPT AS-IS"} · V{rev.version}
                                           </span>
                                         </div>
                                         <p className="text-muted italic">
@@ -495,7 +494,7 @@ export default function ReckoningPage() {
                                         <p className="text-paper/90">{rev.assistant_response}</p>
                                         {rev.outcome === "REVISED" && rev.previous_thesis !== rev.new_thesis && (
                                           <p className="font-mono text-[11px] text-muted pt-1">
-                                            Prior thesis: {rev.previous_thesis}
+                                            Earlier version: {rev.previous_thesis}
                                           </p>
                                         )}
                                       </div>
@@ -504,10 +503,10 @@ export default function ReckoningPage() {
                                 )}
                               </div>
 
-                              {/* Right: User Challenge / Off-Record Reality */}
+                              {/* Right: Your side of the story */}
                               <div className="md:col-span-6 p-5 space-y-3">
                                 <span className="app-kicker text-seal-light block">
-                                  YOUR CHALLENGE / OFF-RECORD REALITY
+                                  YOUR SIDE OF THE STORY
                                 </span>
                                 <textarea
                                   rows={4}
@@ -518,12 +517,12 @@ export default function ReckoningPage() {
                                       [finding.id]: e.target.value,
                                     }))
                                   }
-                                  placeholder="Push back with off-record context (e.g. 'August meetings were a planned 3-week product sprint with full recovery in September') or contest an interpretation..."
+                                  placeholder="Explain what your files didn't capture (e.g. 'August was a planned 3-week launch and I rested in September') or point out what feels wrong..."
                                   className="w-full bg-ink border border-line p-3 text-sm text-paper placeholder:text-muted/50"
                                 />
                                 <div className="flex items-center justify-between gap-3">
                                   <span className="font-mono text-[10px] text-muted">
-                                    Revising marks Plan &amp; Monograph STALE
+                                    Updating marks your Plan &amp; Story for refresh
                                   </span>
                                   <button
                                     type="button"
@@ -540,8 +539,8 @@ export default function ReckoningPage() {
                                     className="seal-action"
                                   >
                                     {challengeMutation.isPending
-                                      ? "Evaluating..."
-                                      : "Submit Challenge →"}
+                                      ? "Checking..."
+                                      : "Update Insight →"}
                                   </button>
                                 </div>
                               </div>
@@ -556,17 +555,17 @@ export default function ReckoningPage() {
             )}
           </section>
 
-          {/* Ask the Record — Interrogation Field + Memoranda */}
+          {/* Ask About Your Year */}
           <section className="product-panel p-6 space-y-6">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-seal-light" />
                 <span className="app-kicker text-seal-light">
-                  ASK THE RECORD · HYBRID SQL &amp; VECTOR MEMORANDUM
+                  ASK ABOUT YOUR YEAR
                 </span>
               </div>
               <p className="text-sm text-muted">
-                Interrogate any month, pattern, or contradiction across your ingested ledger.
+                Ask any question about your months, habits, expenses, or quiet stretches. Answers cite your actual entries.
               </p>
             </div>
 
@@ -576,7 +575,7 @@ export default function ReckoningPage() {
                   type="text"
                   value={questionInput}
                   onChange={(e) => setQuestionInput(e.target.value)}
-                  placeholder="Ask a direct question about your year..."
+                  placeholder="Ask a question about your year..."
                   className="flex-1 bg-ink border border-line px-4 py-3 text-sm text-paper placeholder:text-muted/50"
                 />
                 <button
@@ -584,7 +583,7 @@ export default function ReckoningPage() {
                   disabled={askMutation.isPending || !questionInput.trim()}
                   className="seal-action shrink-0"
                 >
-                  {askMutation.isPending ? "Querying..." : "Ask Record →"}
+                  {askMutation.isPending ? "Checking..." : "Ask →"}
                 </button>
               </div>
 
@@ -602,20 +601,20 @@ export default function ReckoningPage() {
               </div>
             </form>
 
-            {/* Memorandum Thread */}
+            {/* Q&A Thread */}
             <div className="space-y-4 pt-2 border-t border-line">
               {qaLoading ? (
                 <div className="h-20 bg-ink-soft border border-line animate-pulse" />
               ) : qaMessages.length === 0 ? (
                 <p className="font-mono text-xs text-muted">
-                  No interrogations recorded yet. Ask a question above to generate a cited Memorandum.
+                  No questions asked yet. Pick an example above or type your own question.
                 </p>
               ) : (
                 qaMessages.map((msg) =>
                   msg.role === "USER" ? (
                     <div key={msg.id} className="pt-3">
                       <span className="app-kicker text-muted block mb-1">
-                        INQUIRY
+                        YOUR QUESTION
                       </span>
                       <p className="font-serif text-lg text-paper">{msg.content}</p>
                     </div>
@@ -626,7 +625,7 @@ export default function ReckoningPage() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="app-kicker text-seal-light">
-                          MEMORANDUM · {msg.evidence_strength ?? "MODERATE"} EVIDENCE
+                          ANSWER · {msg.evidence_strength ?? "MODERATE"} EVIDENCE
                         </span>
                       </div>
 
@@ -636,7 +635,7 @@ export default function ReckoningPage() {
 
                       {msg.citations && msg.citations.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <span className="app-kicker text-muted">CITATIONS:</span>
+                          <span className="app-kicker text-muted">BASED ON:</span>
                           {msg.citations.map((code) => (
                             <button
                               key={code}
@@ -657,7 +656,7 @@ export default function ReckoningPage() {
                       {msg.epistemic_caveat && (
                         <p className="text-xs text-muted border-l border-seal/60 pl-3">
                           <span className="font-mono uppercase text-[10px] tracking-wider text-seal-light mr-1.5">
-                            Limit of record:
+                            What&apos;s missing:
                           </span>
                           {msg.epistemic_caveat}
                         </p>
@@ -670,22 +669,22 @@ export default function ReckoningPage() {
           </section>
         </div>
 
-        {/* Fixed Right-Hand Evidence Inspector Rail */}
+        {/* Fixed Right-Hand Source Viewer Rail */}
         <aside className="lg:col-span-4 lg:sticky lg:top-6 product-panel p-6 space-y-5">
           <div className="border-b border-line pb-4 space-y-1">
             <span className="app-kicker text-seal-light block">
-              EVIDENCE INSPECTOR
+              SOURCE VIEWER
             </span>
             <p className="text-xs text-muted">
-              Click any [EV-XXX] citation to inspect the verbatim source record.
+              Click any [EV-XXX] tag to read the exact original note, calendar event, or row from your files.
             </p>
           </div>
 
           {!selectedRefCode ? (
             <div className="py-8 text-center space-y-2">
-              <p className="font-serif text-lg text-paper">No citation selected</p>
+              <p className="font-serif text-lg text-paper">No entry selected</p>
               <p className="text-xs text-muted">
-                Select any [EV-XXX] tag in a Finding or Memorandum to verify its underlying artifact.
+                Click any [EV-XXX] tag in an insight or answer to verify where it came from.
               </p>
             </div>
           ) : evidenceLoading ? (
@@ -694,7 +693,7 @@ export default function ReckoningPage() {
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="app-kicker text-paper">
-                  CITATION / {inspectedEvidence.ref_code} · {inspectedEvidence.month_key}
+                  ENTRY / {inspectedEvidence.ref_code} · {inspectedEvidence.month_key}
                 </span>
                 <button
                   type="button"
@@ -733,19 +732,19 @@ export default function ReckoningPage() {
 
               <dl className="grid grid-cols-2 gap-3 pt-2 border-t border-line font-mono text-xs">
                 <div>
-                  <dt className="app-kicker text-muted">SOURCE</dt>
+                  <dt className="app-kicker text-muted">FILE</dt>
                   <dd className="text-paper mt-1 break-all">{inspectedEvidence.source_filename}</dd>
                 </div>
                 <div>
-                  <dt className="app-kicker text-muted">MODALITY</dt>
+                  <dt className="app-kicker text-muted">KIND</dt>
                   <dd className="text-paper mt-1">{inspectedEvidence.modality}</dd>
                 </div>
                 <div>
-                  <dt className="app-kicker text-muted">SOURCE TYPE</dt>
+                  <dt className="app-kicker text-muted">FILE TYPE</dt>
                   <dd className="text-paper mt-1">{inspectedEvidence.source_type}</dd>
                 </div>
                 <div>
-                  <dt className="app-kicker text-muted">METRIC</dt>
+                  <dt className="app-kicker text-muted">VALUE</dt>
                   <dd className="text-paper mt-1">
                     {inspectedEvidence.numeric_value !== null
                       ? inspectedEvidence.numeric_value
@@ -756,7 +755,7 @@ export default function ReckoningPage() {
             </div>
           ) : (
             <p className="text-xs font-mono text-danger">
-              Could not load atom {selectedRefCode}.
+              Could not load entry {selectedRefCode}.
             </p>
           )}
         </aside>

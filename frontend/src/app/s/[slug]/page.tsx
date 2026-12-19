@@ -41,17 +41,17 @@ export default async function PublicSharePage({
         <header className="border-b border-ink/15 pb-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <span className="app-kicker text-seal-deep">
-              REFLECTIONS · {story ? story.audience.replace("_", " ") : "PUBLIC MONOGRAPH"}
+              REFLECTIONS · {story ? `${story.audience.replace("_", " ")} STORY` : "YEAR-IN-REVIEW STORY"}
             </span>
             <span className="app-kicker text-ink/70 border border-ink/20 px-2.5 py-1">
               {story?.privacy_audit
-                ? `${story.privacy_audit.excluded_atoms ?? 0} PRIVATE EXCLUDED · ${story.privacy_audit.leaks_detected ?? 0} LEAKS`
+                ? `${story.privacy_audit.excluded_atoms ?? 0} PRIVATE HIDDEN · ${story.privacy_audit.leaks_detected ?? 0} LEAKS`
                 : "PRIVACY VERIFIED"}
             </span>
           </div>
 
           <h1 className="app-display text-4xl md:text-5xl text-ink">
-            {story ? story.title : "Monograph not yet published"}
+            {story ? story.title : "Story not published yet"}
           </h1>
         </header>
 

@@ -23,11 +23,13 @@ def _groq_model(model_name: str, temperature: float = 0.2, reasoning_effort: str
 
 def _gemini_model(model_name: str = "gemini-3.5-flash-lite", temperature: float = 0.2) -> ChatGoogleGenerativeAI:
     settings = get_settings()
-    return ChatGoogleGenerativeAI(
-        model=model_name,
-        google_api_key=settings.GEMINI_API_KEY,
-        temperature=temperature,
-    )
+    kwargs: dict[str, Any] = {
+        "model": model_name,
+        "google_api_key": settings.GEMINI_API_KEY,
+    }
+    if "3.5" not in model_name:
+        kwargs["temperature"] = temperature
+    return ChatGoogleGenerativeAI(**kwargs)
 
 
 def get_llm_pair(tier: LLMTier, temperature: float = 0.2) -> tuple[BaseChatModel, BaseChatModel]:
