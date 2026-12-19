@@ -280,22 +280,26 @@ async def seed_demo_data(db: AsyncSession) -> dict:
                     {
                         "text": "Protect Tuesday and Thursday mornings (08:00–12:00) as zero-meeting build blocks.",
                         "finding_title": "Creative Output Follows Sub-14h Meeting Weeks",
+                        "finding_id": str(f2.id),
                     },
                     {
                         "text": "Maintain Friday afternoon no-meeting recovery windows.",
                         "finding_title": "May Advisory Exit Restored Morning Margin",
+                        "finding_id": str(f3.id),
                     },
                 ],
                 "stop": [
                     {
                         "text": "Stop accepting secondary advisory retainers when primary calendar load exceeds 14h/week.",
                         "finding_title": "August Peak Load & Journal Silence",
+                        "finding_id": str(f1.id),
                     },
                 ],
                 "change": [
                     {
                         "text": "Replace recurring status syncs with async written check-ins whenever silence gaps exceed 7 days.",
                         "finding_title": "August Peak Load & Journal Silence",
+                        "finding_id": str(f1.id),
                     },
                 ],
             },
@@ -433,40 +437,40 @@ async def seed_demo_data(db: AsyncSession) -> dict:
     await _embed_atoms_best_effort(t_atoms)
     await recompute_monthly_telemetry(db, team_ws.id, year=2026)
 
-    db.add_all([
-        Finding(
-            workspace_id=team_ws.id,
-            kind="TURNING_POINT",
-            title="Async RFC Shift Cut Incident Recovery Time",
-            thesis="Moving architecture decisions to written RFCs with canary rollbacks in June ended the May migration war-rooms and preceded a 55% drop in MTTR by Q3.",
-            evidence_strength="STRONG",
-            epistemic_caveat="Retro notes report MTTR improvement qualitatively; raw pager timestamps are not attached.",
-            cited_atom_ids=["EV-005", "EV-006", "EV-007", "EV-009"],
-            status="ACCEPTED",
-            version=1,
-            contains_private_evidence=False,
-        ),
-        Finding(
-            workspace_id=team_ws.id,
-            kind="BLIND_SPOT",
-            title="July Freeze Left Zero Retro or Incident Audit Trail",
-            thesis="July contains only one calendar record (9.0h) with zero retrospective or incident metrics.",
-            evidence_strength="THIN",
-            epistemic_caveat="With 1 atom in July, the team record cannot confirm stability during the summer freeze.",
-            cited_atom_ids=["EV-008"],
-            status="PROPOSED",
-            version=1,
-            contains_private_evidence=False,
-        ),
-    ])
+    tf1 = Finding(
+        workspace_id=team_ws.id,
+        kind="TURNING_POINT",
+        title="Async RFC Shift Cut Incident Recovery Time",
+        thesis="Moving architecture decisions to written RFCs with canary rollbacks in June ended the May migration war-rooms and preceded a 55% drop in MTTR by Q3.",
+        evidence_strength="STRONG",
+        epistemic_caveat="Retro notes report MTTR improvement qualitatively; raw pager timestamps are not attached.",
+        cited_atom_ids=["EV-005", "EV-006", "EV-007", "EV-009"],
+        status="ACCEPTED",
+        version=1,
+        contains_private_evidence=False,
+    )
+    tf2 = Finding(
+        workspace_id=team_ws.id,
+        kind="BLIND_SPOT",
+        title="July Freeze Left Zero Retro or Incident Audit Trail",
+        thesis="July contains only one calendar record (9.0h) with zero retrospective or incident metrics.",
+        evidence_strength="THIN",
+        epistemic_caveat="With 1 atom in July, the team record cannot confirm stability during the summer freeze.",
+        cited_atom_ids=["EV-008"],
+        status="PROPOSED",
+        version=1,
+        contains_private_evidence=False,
+    )
+    db.add_all([tf1, tf2])
+    await db.flush()
 
     db.add(
         YearPlan(
             workspace_id=team_ws.id,
             commitments={
-                "keep": [{"text": "Keep written RFCs before any schema or infrastructure migration.", "finding_title": "Async RFC Shift Cut Incident Recovery Time"}],
-                "stop": [{"text": "Stop holding live war-room syncs without pre-written rollback runbooks.", "finding_title": "Async RFC Shift Cut Incident Recovery Time"}],
-                "change": [{"text": "Pair every release freeze with a lightweight 10-line post-freeze telemetry note.", "finding_title": "July Freeze Left Zero Retro or Incident Audit Trail"}],
+                "keep": [{"text": "Keep written RFCs before any schema or infrastructure migration.", "finding_title": "Async RFC Shift Cut Incident Recovery Time", "finding_id": str(tf1.id)}],
+                "stop": [{"text": "Stop holding live war-room syncs without pre-written rollback runbooks.", "finding_title": "Async RFC Shift Cut Incident Recovery Time", "finding_id": str(tf1.id)}],
+                "change": [{"text": "Pair every release freeze with a lightweight 10-line post-freeze telemetry note.", "finding_title": "July Freeze Left Zero Retro or Incident Audit Trail", "finding_id": str(tf2.id)}],
             },
             guardrails=[
                 {

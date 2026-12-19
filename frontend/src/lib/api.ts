@@ -58,7 +58,8 @@ export async function apiFetch<T>(
 export async function apiStreamSSE(
   path: string,
   body: unknown,
-  onEvent: (event: string, data: string) => void
+  onEvent: (event: string, data: string) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   const token = useAuthStore.getState().token;
   const headers = new Headers({
@@ -73,6 +74,7 @@ export async function apiStreamSSE(
     method: "POST",
     headers,
     body: JSON.stringify(body),
+    signal,
   });
 
   if (!response.ok || !response.body) {
@@ -83,27 +85,35 @@ export async function apiStreamSSE(
   const decoder = new TextDecoder();
   let buffer = "";
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        await reader.cancel();
+        break;
+      }
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
 
-    const chunks = buffer.split("\n\n");
-    buffer = chunks.pop() ?? "";
+      const chunks = buffer.split("\n\n");
+      buffer = chunks.pop() ?? "";
 
-    for (const chunk of chunks) {
-      let eventName = "message";
-      const dataLines: string[] = [];
-      for (const line of chunk.split("\n")) {
-        if (line.startsWith("event:")) {
-          eventName = line.slice(6).trim();
-        } else if (line.startsWith("data:")) {
-          dataLines.push(line.slice(5).trim());
+      for (const chunk of chunks) {
+        let eventName = "message";
+        const dataLines: string[] = [];
+        for (const line of chunk.split("\n")) {
+          if (line.startsWith("event:")) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataLines.push(line.slice(5).trim());
+          }
+        }
+        if (dataLines.length > 0) {
+          onEvent(eventName, dataLines.join("\n"));
         }
       }
-      if (dataLines.length > 0) {
-        onEvent(eventName, dataLines.join("\n"));
-      }
     }
+  } finally {
+    reader.releaseLock();
   }
 }

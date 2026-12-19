@@ -17,6 +17,7 @@ interface WorkspaceItem {
 interface CommitmentItem {
   text: string;
   finding_title: string;
+  finding_id?: string | null;
 }
 
 interface GuardrailItem {
@@ -186,7 +187,7 @@ export default function MonographPage() {
       <div className="no-print flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-3">
           <span className="app-kicker text-seal-light block">
-            03 / PLAN &amp; MONOGRAPH · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
+            03 / PLAN &amp; MONOGRAPH · YEAR-AHEAD PLAN &amp; SHAREABLE YEAR-IN-REVIEW STORY · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
           </span>
           <h1 className="app-display text-4xl md:text-5xl text-paper">
             Turn honest <span className="italic text-seal-light">reckoning</span> into next year.
@@ -342,6 +343,7 @@ export default function MonographPage() {
                               <p className="text-sm text-paper leading-relaxed">{item.text}</p>
                               <span className="font-mono text-[11px] text-muted block">
                                 Grounded in: {item.finding_title}
+                                {item.finding_id ? ` (${item.finding_id.slice(0, 8)})` : ""}
                               </span>
                             </div>
                           ))}

@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import enforce_llm_rate_limit
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.graphs.output_graph import (
@@ -97,7 +98,12 @@ async def get_year_plan(
     return _serialize_plan(plan) if plan else None
 
 
-@router.post("/plan/generate", response_model=YearPlanResponse)
+@router.post(
+    "/plan/generate",
+    response_model=YearPlanResponse,
+    dependencies=[Depends(enforce_llm_rate_limit)],
+    summary="Convert findings into a realistic Year-Ahead Plan (Keep/Stop/Change + guardrails linked to finding_id)",
+)
 async def generate_year_plan(
     workspace_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
@@ -146,7 +152,12 @@ async def get_story(
     return _serialize_story(story) if story else None
 
 
-@router.post("/story/generate", response_model=StoryResponse)
+@router.post(
+    "/story/generate",
+    response_model=StoryResponse,
+    dependencies=[Depends(enforce_llm_rate_limit)],
+    summary="Generate a Shareable Year-in-Review Story (Monograph) via 2-Layer Privacy Firewall",
+)
 async def generate_story(
     workspace_id: uuid.UUID,
     payload: StoryGenerateRequest = StoryGenerateRequest(),

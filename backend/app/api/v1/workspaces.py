@@ -28,10 +28,10 @@ class WorkspaceCreateRequest(BaseModel):
 
 
 class RedactedTermsUpdateRequest(BaseModel):
-    redacted_terms: list[str] = Field(default_factory=list)
+    redacted_terms: list[str] = Field(default_factory=list, max_length=100)
 
 
-@router.get("", response_model=list[WorkspaceResponse])
+@router.get("", response_model=list[WorkspaceResponse], summary="List Personal and Team reflection workspaces")
 async def list_workspaces(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -94,8 +94,8 @@ async def update_redacted_terms(
     if ws is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
 
-    cleaned = [term.strip() for term in payload.redacted_terms if term.strip()]
-    ws.redacted_terms = list(dict.fromkeys(cleaned))
+    cleaned = [term.strip()[:120] for term in payload.redacted_terms if term.strip()]
+    ws.redacted_terms = list(dict.fromkeys(cleaned))[:100]
     await db.commit()
     await db.refresh(ws)
     return WorkspaceResponse(

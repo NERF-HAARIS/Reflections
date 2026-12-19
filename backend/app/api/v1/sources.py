@@ -1,11 +1,13 @@
 import uuid
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.evidence import EvidenceAtom, MonthlyTelemetry, Source
@@ -13,7 +15,12 @@ from app.models.output import Story, YearPlan
 from app.models.reckoning import Finding
 from app.models.user import User
 from app.models.workspace import Workspace
-from app.services.ingestion import ingest_pasted_note, ingest_uploaded_file
+from app.services.ingestion import (
+    SUPPORTED_EXTENSIONS,
+    ingest_pasted_note,
+    ingest_uploaded_file,
+    sanitize_filename,
+)
 from app.services.telemetry import recompute_monthly_telemetry
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/sources", tags=["sources"])
@@ -41,8 +48,8 @@ class TelemetryMonthResponse(BaseModel):
 
 class NoteCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=180)
-    content: str = Field(min_length=1)
-    occurred_date: str | None = None
+    content: str = Field(min_length=1, max_length=50000)
+    occurred_date: str | None = Field(default=None, max_length=32)
     source_type: str = Field(default="JOURNAL", pattern="^(JOURNAL|RETRO|LOG)$")
     is_private: bool = False
 
@@ -102,7 +109,30 @@ async def list_sources(
     return [_serialize_source(s) for s in rows.scalars().all()]
 
 
-@router.post("/upload", response_model=list[SourceResponse], status_code=status.HTTP_201_CREATED)
+async def _read_upload_bounded(upload: UploadFile, max_bytes: int) -> bytes:
+    """Read an uploaded file in chunks and reject payloads exceeding max_bytes before OOM."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=f"File '{sanitize_filename(upload.filename or 'upload')}' exceeds the {max_bytes // (1024 * 1024)} MB upload limit.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+@router.post(
+    "/upload",
+    response_model=list[SourceResponse],
+    status_code=status.HTTP_201_CREATED,
+    summary="Ingest multi-format year artifacts (calendars, CSVs, journals, logs, retrospectives)",
+)
 async def upload_sources(
     workspace_id: uuid.UUID,
     files: list[UploadFile] = File(...),
@@ -111,18 +141,32 @@ async def upload_sources(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[SourceResponse]:
+    """Parse .ics calendars, .csv expense/activity logs, .md/.txt journals, and .pdf/.docx retrospectives strictly in memory."""
     ws = await _get_owned_workspace(db, workspace_id, current_user.id)
+    settings = get_settings()
     if not files:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No files provided.")
+    if len(files) > settings.MAX_UPLOAD_FILES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Upload at most {settings.MAX_UPLOAD_FILES} files per request.",
+        )
 
     created: list[Source] = []
     for f in files:
-        raw_bytes = await f.read()
+        safe_name = sanitize_filename(f.filename or "upload.txt")
+        ext = Path(safe_name).suffix.lower()
+        if ext not in SUPPORTED_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported file type '{ext}'. Allowed: {', '.join(sorted(SUPPORTED_EXTENSIONS))}",
+            )
+        raw_bytes = await _read_upload_bounded(f, settings.MAX_UPLOAD_BYTES)
         try:
             src = await ingest_uploaded_file(
                 db=db,
                 workspace=ws,
-                filename=f.filename or "upload.txt",
+                filename=safe_name,
                 raw_bytes=raw_bytes,
                 is_private=is_private,
                 explicit_source_type=source_type,
@@ -134,7 +178,12 @@ async def upload_sources(
     return [_serialize_source(s) for s in created]
 
 
-@router.post("/note", response_model=SourceResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/note",
+    response_model=SourceResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Ingest quick-pasted journal note, project log, or retrospective",
+)
 async def create_note_source(
     workspace_id: uuid.UUID,
     payload: NoteCreateRequest,

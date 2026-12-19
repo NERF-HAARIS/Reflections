@@ -232,8 +232,15 @@ export default function ReckoningPage() {
     askMutation.mutate(questionInput.trim());
   };
 
-  const acceptedCount = findings.filter((f) => f.status === "ACCEPTED").length;
-  const revisedCount = findings.filter((f) => f.status === "REVISED").length;
+  const { acceptedCount, revisedCount } = useMemo(() => {
+    let accepted = 0;
+    let revised = 0;
+    for (const f of findings) {
+      if (f.status === "ACCEPTED") accepted += 1;
+      if (f.status === "REVISED") revised += 1;
+    }
+    return { acceptedCount: accepted, revisedCount: revised };
+  }, [findings]);
 
   return (
     <div className="space-y-10">
@@ -241,7 +248,7 @@ export default function ReckoningPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-8">
         <div className="space-y-3">
           <span className="app-kicker text-seal-light block">
-            02 / THE RECKONING DESK · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
+            02 / THE RECKONING DESK · PATTERNS, TURNING POINTS, BLIND SPOTS &amp; CHALLENGE · {activeWorkspace ? `${activeWorkspace.mode} ${activeWorkspace.year}` : "LOADING"}
           </span>
           <h1 className="app-display text-4xl md:text-5xl text-paper">
             Where memory and <span className="italic text-seal-light">record</span> meet.

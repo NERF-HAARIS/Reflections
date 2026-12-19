@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.rate_limit import enforce_llm_rate_limit
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.graphs.challenge_graph import run_hybrid_qa
@@ -74,7 +75,13 @@ async def list_qa_messages(
     return [_serialize_qa(m) for m in rows.scalars().all()]
 
 
-@router.post("/ask", response_model=AskResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/ask",
+    response_model=AskResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(enforce_llm_rate_limit)],
+    summary="Ask anything about the year using hybrid SQL telemetry and pgvector semantic search",
+)
 async def ask_record(
     workspace_id: uuid.UUID,
     payload: AskRequest,

@@ -22,7 +22,7 @@ class Finding(Base):
     epistemic_caveat: Mapped[str] = mapped_column(Text, nullable=False)
     cited_atom_ids: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
     status: Mapped[str] = mapped_column(
-        String(24), default="PROPOSED", nullable=False
+        String(24), default="PROPOSED", index=True, nullable=False
     )  # PROPOSED | ACCEPTED | CHALLENGED | REVISED | DISMISSED
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     contains_private_evidence: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

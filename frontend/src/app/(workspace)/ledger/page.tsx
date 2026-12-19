@@ -230,9 +230,25 @@ export default function LedgerPage() {
     redactedMutation.mutate(updated);
   };
 
-  const totalAtoms = sources.reduce((acc, s) => acc + s.atom_count, 0);
-  const privateSourcesCount = sources.filter((s) => s.is_private).length;
-  const maxMonthAtoms = Math.max(1, ...telemetry.map((m) => m.total_atoms));
+  const { totalAtoms, privateSourcesCount } = useMemo(() => {
+    let atoms = 0;
+    let priv = 0;
+    for (const s of sources) {
+      atoms += s.atom_count;
+      if (s.is_private) priv += 1;
+    }
+    return { totalAtoms: atoms, privateSourcesCount: priv };
+  }, [sources]);
+
+  const { telemetryByMonth, maxMonthAtoms } = useMemo(() => {
+    const map = new Map<string, TelemetryMonth>();
+    let maxVal = 1;
+    for (const m of telemetry) {
+      map.set(m.month_key, m);
+      if (m.total_atoms > maxVal) maxVal = m.total_atoms;
+    }
+    return { telemetryByMonth: map, maxMonthAtoms: maxVal };
+  }, [telemetry]);
 
   return (
     <div className="space-y-10">
@@ -302,7 +318,7 @@ export default function LedgerPage() {
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-2.5">
             {MONTH_LABELS.map((label, idx) => {
               const monthKey = `${activeWorkspace?.year ?? 2026}-${String(idx + 1).padStart(2, "0")}`;
-              const row = telemetry.find((m) => m.month_key === monthKey);
+              const row = telemetryByMonth.get(monthKey);
               const atomsCount = row?.total_atoms ?? 0;
               const isThin = row ? row.is_thin_evidence : true;
               const hasSilence = row ? row.silence_gap_days >= 20 && row.narrative_count <= 1 : false;

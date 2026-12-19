@@ -23,6 +23,7 @@ from app.services.privacy import audit_generated_story
 class PlanCommitmentItem(BaseModel):
     text: str
     finding_title: str
+    finding_id: str | None = None
 
 
 class PlanCommitments(BaseModel):
@@ -174,6 +175,14 @@ async def generate_year_plan_pipeline(
     )
     plan_data = res["plan_json"]
 
+    # Link each Keep/Stop/Change commitment back to its originating finding_id in O(1)
+    finding_id_by_title = {f.title.strip().lower(): str(f.id) for f in findings}
+    commitments = plan_data.get("commitments", {})
+    for bucket in ("keep", "stop", "change"):
+        for item in commitments.get(bucket, []):
+            title_key = str(item.get("finding_title", "")).strip().lower()
+            item["finding_id"] = finding_id_by_title.get(title_key)
+
     existing = (
         await db.execute(select(YearPlan).where(YearPlan.workspace_id == workspace.id))
     ).scalar_one_or_none()
@@ -292,12 +301,14 @@ def _build_story_graph():
 _STORY_GRAPH = _build_story_graph()
 
 
-def _scrub_redacted_terms(text: str, terms: list[str]) -> str:
+def _compile_redacted_patterns(terms: list[str]) -> list[re.Pattern[str]]:
+    return [re.compile(re.escape(t.strip()), re.IGNORECASE) for t in terms if t.strip()]
+
+
+def _scrub_with_patterns(text: str, patterns: list[re.Pattern[str]]) -> str:
     cleaned = text
-    for term in terms:
-        t = term.strip()
-        if t:
-            cleaned = re.sub(re.escape(t), "[REDACTED]", cleaned, flags=re.IGNORECASE)
+    for pattern in patterns:
+        cleaned = pattern.sub("[REDACTED]", cleaned)
     return cleaned
 
 
@@ -352,12 +363,13 @@ async def generate_monograph_pipeline(
         raise ValueError("No non-private records available to compose a shareable monograph.")
 
     redacted_terms = list(workspace.redacted_terms or [])
+    compiled_patterns = _compile_redacted_patterns(redacted_terms)
     safe_findings_context = "\n".join(
-        f"- {f.title}: {_scrub_redacted_terms(f.thesis, redacted_terms)}"
+        f"- {f.title}: {_scrub_with_patterns(f.thesis, compiled_patterns)}"
         for f in safe_findings
     ) or "No findings yet."
     safe_atoms_context = "\n".join(
-        f"- ({a.month_key}) {_scrub_redacted_terms(a.content[:220], redacted_terms)}"
+        f"- ({a.month_key}) {_scrub_with_patterns(a.content[:220], compiled_patterns)}"
         for a in safe_atoms
     )
 

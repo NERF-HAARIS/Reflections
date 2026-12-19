@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.rate_limit import enforce_llm_rate_limit
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.graphs.challenge_graph import run_dialectical_challenge
@@ -99,7 +100,11 @@ def _serialize_finding(f: Finding, revisions: list[FindingRevision] | None = Non
     )
 
 
-@router.get("", response_model=list[FindingResponse])
+@router.get(
+    "",
+    response_model=list[FindingResponse],
+    summary="List uncovered patterns, turning points, and blind spots (with revisions)",
+)
 async def list_findings(
     workspace_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
@@ -115,7 +120,12 @@ async def list_findings(
     return [_serialize_finding(f) for f in rows.scalars().all()]
 
 
-@router.post("/run", response_model=list[FindingResponse])
+@router.post(
+    "/run",
+    response_model=list[FindingResponse],
+    dependencies=[Depends(enforce_llm_rate_limit)],
+    summary="Uncover patterns, turning points, and blind spots (including silence gaps) with cited evidence",
+)
 async def run_reckoning(
     workspace_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
@@ -161,7 +171,12 @@ async def update_finding_status(
     return _serialize_finding(finding)
 
 
-@router.post("/{finding_id}/challenge", response_model=ChallengeResponse)
+@router.post(
+    "/{finding_id}/challenge",
+    response_model=ChallengeResponse,
+    dependencies=[Depends(enforce_llm_rate_limit)],
+    summary="Challenge and reshape a finding thesis against cited evidence",
+)
 async def challenge_finding(
     workspace_id: uuid.UUID,
     finding_id: uuid.UUID,

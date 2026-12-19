@@ -17,7 +17,11 @@ class PublicStoryResponse(BaseModel):
     privacy_audit: dict
 
 
-@router.get("/stories/{slug}", response_model=PublicStoryResponse)
+@router.get(
+    "/stories/{slug}",
+    response_model=PublicStoryResponse,
+    summary="Fetch a published public Year-in-Review Story strictly omitting private entries",
+)
 async def get_public_story(slug: str, db: AsyncSession = Depends(get_db)) -> PublicStoryResponse:
     result = await db.execute(
         select(Story).where(Story.slug == slug, Story.is_published.is_(True))
